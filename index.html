@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador HMW - Fix PDF</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #ec4899;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            padding: 3rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            max-width: 800px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        h1 { color: var(--primary); font-weight: 800; margin-top: 0; }
+        .instructions { color: #64748b; margin-bottom: 2rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem; }
+
+        .field-box { margin-bottom: 1.5rem; }
+        label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: #334155; }
+        
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            box-sizing: border-box;
+            background: #ffffff;
+        }
+
+        .counter {
+            font-size: 0.7rem;
+            text-align: right;
+            margin-top: 4px;
+            color: #94a3b8;
+        }
+
+        #hmw-display {
+            margin-top: 2.5rem;
+            padding: 2rem;
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            /* Crucial para el PDF */
+            word-wrap: break-word;
+            overflow: visible; 
+        }
+
+        .hmw-title {
+            color: var(--secondary);
+            font-size: 0.8rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .hmw-content {
+            font-size: 1.4rem;
+            line-height: 1.6;
+            color: #1e293b;
+            font-weight: 600;
+        }
+
+        .highlight { color: var(--primary); text-decoration: underline; }
+
+        .btn-download {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 2rem;
+            font-size: 1rem;
+        }
+
+        /* Estilos específicos para que el PDF no oculte nada */
+        .pdf-only { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="capture-area">
+    <h1>Metodología How Might We?</h1>
+    <p class="instructions">Define el problema de tu User Persona. Máximo 20 palabras por sección.</p>
+
+    <div class="field-box">
+        <label>1. Usuario / Cliente</label>
+        <textarea id="in-user" rows="2" placeholder="..." oninput="process('user')"></textarea>
+        <div id="c-user" class="counter">0 / 20 palabras</div>
+    </div>
+
+    <div class="field-box">
+        <label>2. Objetivo / Necesidad</label>
+        <textarea id="in-goal" rows="2" placeholder="..." oninput="process('goal')"></textarea>
+        <div id="c-goal" class="counter">0 / 20 palabras</div>
+    </div>
+
+    <div class="field-box">
+        <label>3. Contexto</label>
+        <textarea id="in-context" rows="2" placeholder="..." oninput="process('context')"></textarea>
+        <div id="c-context" class="counter">0 / 20 palabras</div>
+    </div>
+
+    <div id="hmw-display">
+        <span class="hmw-title">Resultado Final</span>
+        <div class="hmw-content">
+            ¿Cómo podríamos ayudar a <span class="highlight" id="out-user">...</span> a lograr <span class="highlight" id="out-goal">...</span> en <span class="highlight" id="out-context">...</span>?
+        </div>
+    </div>
+
+    <button class="btn-download" id="hide-on-pdf" onclick="generatePDF()">Descargar PDF de Definición</button>
+</div>
+
+<script>
+    function process(type) {
+        const input = document.getElementById('in-' + type);
+        const output = document.getElementById('out-' + type);
+        const counter = document.getElementById('c-' + type);
+        
+        let words = input.value.trim().split(/\s+/).filter(x => x.length > 0);
+        
+        if (words.length > 20) {
+            input.value = words.slice(0, 20).join(" ");
+            words = words.slice(0, 20);
+        }
+
+        counter.innerText = `${words.length} / 20 palabras`;
+        output.innerText = input.value || '...';
+    }
+
+    async function generatePDF() {
+        const element = document.getElementById('capture-area');
+        const button = document.getElementById('hide-on-pdf');
+        
+        // Ocultar botón
+        button.style.visibility = 'hidden';
+
+        const opt = {
+            margin: [0.5, 0.5],
+            filename: 'Propuesta_HMW.pdf',
+            image: { type: 'jpeg', quality: 1 },
+            html2canvas: { 
+                scale: 2,
+                useCORS: true,
+                letterRendering: true,
+                scrollY: 0
+            },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+
+        // Generar
+        try {
+            await html2pdf().set(opt).from(element).save();
+        } catch (error) {
+            console.error("Error al generar PDF:", error);
+        } finally {
+            button.style.visibility = 'visible';
+        }
+    }
+</script>
+
+</body>
+</html>
